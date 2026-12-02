@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GPS Tracks</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #ffffff; --ink: #1f2328; --muted: #6a6f76; --line: #e3e1dc;
+    --accent: #2a78d6; --accent-ink: #ffffff; --danger: #b3261e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: 'Poppins', system-ui, sans-serif; background: var(--bg); color: var(--ink); font-size: 14px;
+         display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--panel);
+           border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 17px; font-weight: 600; margin: 0; flex: 1; }
+  header .note { color: var(--muted); font-size: 12px; }
+  button { font-family: inherit; font-size: 13px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel);
+           color: var(--ink); padding: 7px 12px; cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 500; }
+  button:disabled { opacity: .45; cursor: default; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #map { flex: 1; min-height: 0; }
+  aside { width: 320px; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column;
+          min-height: 0; }
+  aside .head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 8px; }
+  aside .head h2 { font-size: 14px; font-weight: 600; margin: 0; }
+  #list { overflow-y: auto; padding: 0 10px 10px; flex: 1; }
+  .empty { color: var(--muted); padding: 8px 4px; line-height: 1.5; }
+  .item { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; margin-bottom: 8px; }
+  .item.hidden { opacity: .5; }
+  .item .top { display: flex; align-items: center; gap: 8px; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .item .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .item .meta { color: var(--muted); font-size: 12px; margin: 3px 0 0 20px; }
+  .item .stats { font-size: 12px; margin: 4px 0 0 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 1px 10px; }
+  .item .actions { display: flex; gap: 6px; margin: 8px 0 0 20px; }
+  .item .actions button { padding: 3px 8px; font-size: 12px; }
+  .item .actions .rm { color: var(--danger); }
+  aside .foot { border-top: 1px solid var(--line); padding: 10px 14px; display: flex; gap: 8px; }
+  /* dialog */
+  dialog { border: none; border-radius: 14px; padding: 0; width: min(420px, calc(100vw - 32px));
+           box-shadow: 0 12px 40px rgba(0,0,0,.25); font-family: inherit; color: var(--ink); }
+  dialog::backdrop { background: rgba(20,22,26,.45); }
+  dialog form { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+  dialog h3 { margin: 0; font-size: 16px; font-weight: 600; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 500; }
+  select, input[type=text], input[type=file] { font-family: inherit; font-size: 14px; color: var(--ink); padding: 7px 9px;
+           border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  #msg { font-size: 12px; color: var(--danger); min-height: 1em; }
+  .leaflet-popup-content { font-family: 'Poppins', system-ui, sans-serif; font-size: 12px; line-height: 1.5; }
+  .leaflet-popup-content b { font-weight: 600; }
+  @media (max-width: 760px) {
+    header .note { display: none; }
+    main { flex-direction: column; }
+    aside { width: 100%; height: 40vh; border-left: none; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>GPS Tracks</h1>
+  <span class="note">Files stay in this browser tab; nothing is sent to a server.</span>
+  <button class="primary" id="uploadBtn">Upload</button>
+</header>
+<main>
+  <div id="map"></div>
+  <aside>
+    <div class="head"><h2>Loaded tracks</h2><span id="count" class="note"></span></div>
+    <div id="list"><div class="empty">No tracks yet. Upload a GPX or CSV file from the tracker (or any GPS app).</div></div>
+    <div class="foot">
+      <button id="exportBtn" disabled>Download GeoJSON</button>
+      <button id="clearBtn" disabled>Clear all</button>
+    </div>
+  </aside>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="form">
+    <h3>Upload track data</h3>
+    <label>Device
+      <select id="device">
+        <option>CoreS3 GPS tracker</option>
+        <option>Phone</option>
+        <option>Garmin</option>
+        <option value="__other">Other…</option>
+      </select>
+    </label>
+    <label id="otherWrap" hidden>Device name
+      <input type="text" id="otherDevice" placeholder="e.g. Sage node H037">
+    </label>
+    <label>Location
+      <input type="text" id="location" list="locations" placeholder="e.g. CSU campus, Grand Mesa">
+      <datalist id="locations"></datalist>
+    </label>
+    <label>Files (.gpx or .csv, several at once is fine)
+      <input type="file" id="files" accept=".gpx,.csv,.txt" multiple>
+    </label>
+    <div id="msg"></div>
+    <div class="row">
+      <button value="cancel" formnovalidate>Cancel</button>
+      <button class="primary" id="addBtn" value="ok">Add to map</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+// ---------- map ----------
+const map = L.map('map', { zoomControl: true }).setView([40.5734, -105.0865], 13);
+const usgs = 'https://basemap.nationalmap.gov/arcgis/rest/services/{s}/MapServer/tile/{z}/{y}/{x}';
+const tnm = '<a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">USGS The National Map</a>';
+const topo = L.tileLayer(usgs, { s: 'USGSTopo', maxNativeZoom: 16, maxZoom: 19, attribution: tnm }).addTo(map);
+const imagery = L.tileLayer(usgs, { s: 'USGSImageryTopo', maxNativeZoom: 16, maxZoom: 19, attribution: tnm });
+L.control.layers({ 'USGS Topo': topo, 'USGS Imagery': imagery }, null, { position: 'topright' }).addTo(map);
+L.control.scale({ imperial: true, metric: true }).addTo(map);
+
+// ---------- state (kept for this tab only: survives sleep and tab reloads, cleared when the tab closes) ----------
+const PALETTE = ['#2a78d6', '#d1495b', '#2e9e6a', '#c77700', '#7b4fc9', '#0f8b8d', '#b8558e', '#5d6b2f'];
+const STORE = 'gpsTracks.v1';
+let datasets = [];          // {id, name, device, location, kind, points:[{lat,lon,ele,time,name}], visible}
+const layers = {};          // id -> Leaflet layer
+const deviceColor = {};
+
+function colorFor(device) {
+  if (!(device in deviceColor)) deviceColor[device] = PALETTE[Object.keys(deviceColor).length % PALETTE.length];
+  return deviceColor[device];
+}
+function save() {
+  try { sessionStorage.setItem(STORE, JSON.stringify(datasets)); } catch (e) { /* too large or blocked: memory only */ }
+}
+function load() {
+  try { return JSON.parse(sessionStorage.getItem(STORE) || '[]'); } catch (e) { return []; }
+}
+
+// ---------- parsing ----------
+function num(v) { const n = parseFloat(v); return Number.isFinite(n) ? n : null; }
+
+function parseGPX(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.querySelector('parsererror')) throw new Error('not a readable GPX file');
+  const pt = el => ({
+    lat: num(el.getAttribute('lat')), lon: num(el.getAttribute('lon')),
+    ele: num(el.querySelector('ele')?.textContent), time: el.querySelector('time')?.textContent || null,
+    name: el.querySelector('name')?.textContent || null,
+  });
+  const out = [];
+  const segs = [...doc.getElementsByTagName('trkseg'), ...doc.getElementsByTagName('rte')];
+  const trk = [];
+  for (const s of segs) trk.push(...[...s.children].filter(c => c.localName === 'trkpt' || c.localName === 'rtept').map(pt));
+  if (trk.length) out.push({ kind: 'track', points: trk });
+  const wpt = [...doc.getElementsByTagName('wpt')].map(pt);
+  if (wpt.length) out.push({ kind: 'waypoints', points: wpt });
+  return out;
+}
+
+function splitCSV(line) {
+  const out = []; let cur = '', q = false;
+  for (const c of line) {
+    if (c === '"') q = !q;
+    else if (c === ',' && !q) { out.push(cur); cur = ''; }
+    else cur += c;
+  }
+  out.push(cur);
+  return out.map(s => s.trim());
+}
+
+function parseCSV(text) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) throw new Error('CSV has no data rows');
+  const head = splitCSV(lines[0]).map(h => h.toLowerCase());
+  const find = names => head.findIndex(h => names.includes(h));
+  const iLat = find(['lat', 'latitude', 'y']), iLon = find(['lon', 'lng', 'long', 'longitude', 'x']);
+  if (iLat < 0 || iLon < 0) throw new Error('CSV needs lat and lon columns');
+  const iEle = find(['ele', 'ele_m', 'elevation', 'alt', 'altitude']);
+  const iTime = find(['time', 'time_utc', 'timestamp', 'datetime']);
+  const iName = find(['name']);
+  const pts = lines.slice(1).map(splitCSV).map(r => ({
+    lat: num(r[iLat]), lon: num(r[iLon]), ele: iEle >= 0 ? num(r[iEle]) : null,
+    time: iTime >= 0 ? (r[iTime] || null) : null, name: iName >= 0 ? (r[iName] || null) : null,
+  }));
+  return [{ kind: iName >= 0 ? 'waypoints' : 'track', points: pts }];
+}
+
+// ---------- statistics ----------
+function haversine(a, b) {
+  const R = 6371008.8, r = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function stats(d) {
+  const p = d.points;
+  let dist = 0, gain = 0, ref = null;
+  for (let i = 1; i < p.length; i++) dist += haversine(p[i - 1], p[i]);
+  for (const q of p) {               // 3 m hysteresis so GPS elevation noise does not add up
+    if (q.ele == null) continue;
+    if (ref == null) ref = q.ele;
+    else if (q.ele - ref >= 3) { gain += q.ele - ref; ref = q.ele; }
+    else if (ref - q.ele >= 3) ref = q.ele;
+  }
+  const t = p.map(q => Date.parse(q.time)).filter(Number.isFinite);
+  const dur = t.length > 1 ? (Math.max(...t) - Math.min(...t)) / 1000 : null;
+  return { n: p.length, dist, gain, dur, start: t.length ? new Date(Math.min(...t)) : null };
+}
+const fmtDist = m => m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2)} km (${(m / 1609.344).toFixed(2)} mi)`;
+const fmtDur = s => s == null ? '–' : `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- drawing ----------
+function popupHTML(d, s) {
+  return `<b>${esc(d.name)}</b><br>${esc(d.device)}${d.location ? ' · ' + esc(d.location) : ''}<br>` +
+    (s.start ? `${s.start.toLocaleString()}<br>` : '') +
+    (d.kind === 'track' ? `${fmtDist(s.dist)} · ${fmtDur(s.dur)} · +${Math.round(s.gain)} m` : `${s.n} waypoints`);
+}
+
+function draw(d) {
+  const color = colorFor(d.device), s = stats(d);
+  let layer;
+  if (d.kind === 'track') {
+    const ll = d.points.map(p => [p.lat, p.lon]);
+    layer = L.featureGroup([
+      L.polyline(ll, { color: '#fff', weight: 6, opacity: .8 }),
+      L.polyline(ll, { color, weight: 3.5 }),
+      L.circleMarker(ll[0], { radius: 5, color: '#fff', weight: 2, fillColor: '#2e9e6a', fillOpacity: 1 }).bindTooltip('Start'),
+      L.circleMarker(ll[ll.length - 1], { radius: 5, color: '#fff', weight: 2, fillColor: '#d1495b', fillOpacity: 1 }).bindTooltip('End'),
+    ]);
+    layer.bindPopup(popupHTML(d, s));
+  } else {
+    layer = L.featureGroup(d.points.map(p => L.circleMarker([p.lat, p.lon],
+      { radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 })
+      .bindPopup(`<b>${esc(p.name || 'Waypoint')}</b><br>${esc(d.device)}${d.location ? ' · ' + esc(d.location) : ''}<br>` +
+                 `${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}${p.ele != null ? `<br>${p.ele.toFixed(1)} m` : ''}` +
+                 `${p.time ? `<br>${esc(p.time)}` : ''}`)));
+  }
+  layers[d.id] = layer;
+  if (d.visible) layer.addTo(map);
+}
+
+function renderList() {
+  const list = document.getElementById('list');
+  document.getElementById('count').textContent = datasets.length ? `${datasets.length} file${datasets.length > 1 ? 's' : ''}` : '';
+  document.getElementById('exportBtn').disabled = document.getElementById('clearBtn').disabled = !datasets.length;
+  if (!datasets.length) {
+    list.innerHTML = '<div class="empty">No tracks yet. Upload a GPX or CSV file from the tracker (or any GPS app).</div>';
+    return;
+  }
+  list.innerHTML = datasets.map(d => {
+    const s = stats(d);
+    const body = d.kind === 'track'
+      ? `<div class="stats"><span>${fmtDist(s.dist)}</span><span>${fmtDur(s.dur)}</span>
+         <span>+${Math.round(s.gain)} m gain</span><span>${s.n} points</span></div>`
+      : `<div class="stats"><span>${s.n} waypoints</span></div>`;
+    return `<div class="item${d.visible ? '' : ' hidden'}" data-id="${d.id}">
+      <div class="top"><span class="swatch" style="background:${colorFor(d.device)}"></span>
+        <span class="name" title="${esc(d.name)}">${esc(d.name)}</span></div>
+      <div class="meta">${esc(d.device)}${d.location ? ' · ' + esc(d.location) : ''}${s.start ? ' · ' + s.start.toLocaleDateString() : ''}</div>
+      ${body}
+      <div class="actions"><button data-a="zoom">Zoom to</button>
+        <button data-a="toggle">${d.visible ? 'Hide' : 'Show'}</button><button data-a="rm" class="rm">Remove</button></div>
+    </div>`;
+  }).join('');
+}
+
+function fitAll() {
+  const vis = datasets.filter(d => d.visible).map(d => layers[d.id]);
+  if (vis.length) map.fitBounds(L.featureGroup(vis).getBounds(), { padding: [30, 30], maxZoom: 17 });
+}
+
+document.getElementById('list').addEventListener('click', e => {
+  const btn = e.target.closest('button'); if (!btn) return;
+  const id = btn.closest('.item').dataset.id, d = datasets.find(x => x.id === id), layer = layers[id];
+  if (btn.dataset.a === 'zoom') { if (!d.visible) { d.visible = true; layer.addTo(map); } map.fitBounds(layer.getBounds(), { padding: [30, 30], maxZoom: 17 }); }
+  if (btn.dataset.a === 'toggle') { d.visible = !d.visible; d.visible ? layer.addTo(map) : map.removeLayer(layer); }
+  if (btn.dataset.a === 'rm') { map.removeLayer(layer); delete layers[id]; datasets = datasets.filter(x => x.id !== id); }
+  save(); renderList();
+});
+
+document.getElementById('clearBtn').addEventListener('click', () => {
+  for (const id in layers) { map.removeLayer(layers[id]); delete layers[id]; }
+  datasets = []; save(); renderList();
+});
+
+// GeoJSON export (ArcGIS Pro: JSON To Features; QGIS and Google Earth Pro also read it)
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const features = datasets.flatMap(d => {
+    const props = { file: d.name, device: d.device, location: d.location || null };
+    if (d.kind === 'track') {
+      const s = stats(d);
+      return [{ type: 'Feature', properties: { ...props, start_utc: s.start?.toISOString() || null, distance_m: Math.round(s.dist),
+        duration_s: s.dur, gain_m: Math.round(s.gain), points: s.n },
+        geometry: { type: 'LineString', coordinates: d.points.map(p => p.ele != null ? [p.lon, p.lat, p.ele] : [p.lon, p.lat]) } }];
+    }
+    return d.points.map(p => ({ type: 'Feature', properties: { ...props, name: p.name, time_utc: p.time, ele_m: p.ele },
+      geometry: { type: 'Point', coordinates: [p.lon, p.lat] } }));
+  });
+  const blob = new Blob([JSON.stringify({ type: 'FeatureCollection', features })], { type: 'application/geo+json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'gps_tracks.geojson'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+// ---------- upload dialog ----------
+const dlg = document.getElementById('dlg');
+const deviceSel = document.getElementById('device'), otherWrap = document.getElementById('otherWrap');
+deviceSel.addEventListener('change', () => { otherWrap.hidden = deviceSel.value !== '__other'; });
+document.getElementById('uploadBtn').addEventListener('click', () => {
+  document.getElementById('msg').textContent = '';
+  document.getElementById('files').value = '';
+  const locs = [...new Set(datasets.map(d => d.location).filter(Boolean))];
+  document.getElementById('locations').innerHTML = locs.map(l => `<option value="${esc(l)}">`).join('');
+  dlg.showModal();
+});
+
+document.getElementById('addBtn').addEventListener('click', async e => {
+  e.preventDefault();
+  const msg = document.getElementById('msg');
+  const files = [...document.getElementById('files').files];
+  const device = deviceSel.value === '__other' ? document.getElementById('otherDevice').value.trim() : deviceSel.value;
+  if (!device) { msg.textContent = 'Enter a device name.'; return; }
+  if (!files.length) { msg.textContent = 'Choose at least one file.'; return; }
+  const location = document.getElementById('location').value.trim();
+  const errors = [], added = [];
+  for (const f of files) {
+    try {
+      const text = await f.text();
+      const parts = /\.gpx$/i.test(f.name) || text.trimStart().startsWith('<') ? parseGPX(text) : parseCSV(text);
+      for (const part of parts) {
+        part.points = part.points.filter(p => p.lat != null && p.lon != null && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180
+                                              && !(p.lat === 0 && p.lon === 0));
+        if (!part.points.length) continue;
+        const d = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+                    name: f.name + (parts.length > 1 && part.kind === 'waypoints' ? ' (waypoints)' : ''),
+                    device, location, kind: part.kind, points: part.points, visible: true };
+        datasets.push(d); draw(d); added.push(d);
+      }
+      if (!parts.some(p => p.points.length)) errors.push(`${f.name}: no valid points`);
+    } catch (err) { errors.push(`${f.name}: ${err.message}`); }
+  }
+  save(); renderList();
+  if (added.length) map.fitBounds(L.featureGroup(added.map(d => layers[d.id])).getBounds(), { padding: [30, 30], maxZoom: 17 });
+  if (errors.length) msg.textContent = errors.join(' · ');
+  else dlg.close();
+});
+
+// ---------- restore this tab's tracks ----------
+datasets = load();
+datasets.forEach(draw);
+renderList();
+fitAll();
+</script>
+</body>
+</html>
