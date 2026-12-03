@@ -42,7 +42,7 @@
   .item .actions { display: flex; gap: 6px; margin: 8px 0 0 20px; }
   .item .actions button { padding: 3px 8px; font-size: 12px; }
   .item .actions .rm { color: var(--danger); }
-  aside .foot { border-top: 1px solid var(--line); padding: 10px 14px; display: flex; gap: 8px; }
+  aside .foot { border-top: 1px solid var(--line); padding: 10px 14px; display: flex; gap: 8px; flex-wrap: wrap; }
   /* dialog */
   dialog { border: none; border-radius: 14px; padding: 0; width: min(420px, calc(100vw - 32px));
            box-shadow: 0 12px 40px rgba(0,0,0,.25); font-family: inherit; color: var(--ink); }
@@ -76,6 +76,7 @@
     <div id="list"><div class="empty">No tracks yet. Upload a GPX or CSV file from the tracker (or any GPS app).</div></div>
     <div class="foot">
       <button id="exportBtn" disabled>Download GeoJSON</button>
+      <button id="kmlBtn" disabled>Download KML</button>
       <button id="clearBtn" disabled>Clear all</button>
     </div>
   </aside>
@@ -245,7 +246,7 @@ function draw(d) {
 function renderList() {
   const list = document.getElementById('list');
   document.getElementById('count').textContent = datasets.length ? `${datasets.length} file${datasets.length > 1 ? 's' : ''}` : '';
-  document.getElementById('exportBtn').disabled = document.getElementById('clearBtn').disabled = !datasets.length;
+  for (const b of ['exportBtn', 'kmlBtn', 'clearBtn']) document.getElementById(b).disabled = !datasets.length;
   if (!datasets.length) {
     list.innerHTML = '<div class="empty">No tracks yet. Upload a GPX or CSV file from the tracker (or any GPS app).</div>';
     return;
@@ -299,10 +300,42 @@ document.getElementById('exportBtn').addEventListener('click', () => {
     return d.points.map(p => ({ type: 'Feature', properties: { ...props, name: p.name, time_utc: p.time, ele_m: p.ele },
       geometry: { type: 'Point', coordinates: [p.lon, p.lat] } }));
   });
-  const blob = new Blob([JSON.stringify({ type: 'FeatureCollection', features })], { type: 'application/geo+json' });
+  download(JSON.stringify({ type: 'FeatureCollection', features }), 'gps_tracks.geojson', 'application/geo+json');
+});
+
+function download(text, filename, type) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = 'gps_tracks.geojson'; a.click();
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = filename; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// KML export (Google Earth; ArcGIS Pro: KML To Layer). KML colours are aabbggrr.
+document.getElementById('kmlBtn').addEventListener('click', () => {
+  const x = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+  const kmlColor = hex => 'ff' + hex.slice(5, 7) + hex.slice(3, 5) + hex.slice(1, 3);
+  const devices = [...new Set(datasets.map(d => d.device))];
+  const styles = devices.map((dev, i) => `<Style id="dev${i}"><LineStyle><color>${kmlColor(colorFor(dev))}</color><width>3</width></LineStyle>` +
+    `<IconStyle><color>${kmlColor(colorFor(dev))}</color><scale>0.8</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>`).join('\n');
+  const coord = p => p.ele != null ? `${p.lon},${p.lat},${p.ele}` : `${p.lon},${p.lat}`;
+  const folders = datasets.map(d => {
+    const style = `#dev${devices.indexOf(d.device)}`, where = x(d.device) + (d.location ? ' · ' + x(d.location) : '');
+    if (d.kind === 'track') {
+      const s = stats(d);
+      const desc = `${where}${s.start ? '<br>' + x(s.start.toISOString()) : ''}<br>${x(fmtDist(s.dist))} · ${fmtDur(s.dur)} · +${Math.round(s.gain)} m`;
+      return `<Placemark><name>${x(d.name)}</name><description><![CDATA[${desc}]]></description><styleUrl>${style}</styleUrl>` +
+        `<LineString><tessellate>1</tessellate><coordinates>${d.points.map(coord).join(' ')}</coordinates></LineString></Placemark>`;
+    }
+    return `<Folder><name>${x(d.name)}</name>` + d.points.map(p => `<Placemark><name>${x(p.name || 'Waypoint')}</name>` +
+      `<description><![CDATA[${where}${p.time ? '<br>' + x(p.time) : ''}]]></description><styleUrl>${style}</styleUrl>` +
+      `<Point><coordinates>${coord(p)}</coordinates></Point></Placemark>`).join('') + '</Folder>';
+  }).join('\n');
+  download(`<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>GPS tracks</name>
+` +
+    `${styles}
+${folders}
+</Document></kml>
+`, 'gps_tracks.kml', 'application/vnd.google-earth.kml+xml');
 });
 
 // ---------- upload dialog ----------
