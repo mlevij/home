@@ -618,7 +618,7 @@ function drawEdit() {
     ed('editHint').textContent = `Zoom in to edit: ${idx.length.toLocaleString()} points in view (up to ${EDIT_MAX_VISIBLE.toLocaleString()} are shown as editable).`;
     return;
   }
-  ed('editHint').textContent = 'Click a point to select it, Shift+click a second point to select the stretch between, drag a selected point to move it. Delete key removes the selection; Ctrl+Z undoes. Prev/Next (or the left/right arrow keys) step along the track; hold Shift to extend.';
+  ed('editHint').textContent = 'Click a point to select it, Shift+click a second point to select the stretch between, drag a selected point to move it. Delete key removes the selection; Ctrl+Z undoes. First/Prev/Next/Last (or Home, left/right arrows, End) move along the track; hold Shift to extend.';
   editLayer = L.layerGroup(idx.map(i => {
     const q = d.points[i];
     const m = L.circleMarker([q.lat, q.lon], pointStyle(q, i, d));
@@ -640,7 +640,12 @@ function step(dir, extend) {
   let t;
   if (extend) { const moving = sel[0] === anchorIdx ? sel[sel.length - 1] : sel[0]; t = moving + dir; }
   else t = (dir > 0 ? sel[sel.length - 1] : sel[0]) + dir;
-  if (t < 0 || t >= d.points.length) return;
+  goTo(t, extend);
+}
+// jump to a point index (First/Last use 0 and the end); pans the map when the point is off screen
+function goTo(t, extend) {
+  const d = curDS(); if (!d || t < 0 || t >= d.points.length) return;
+  if (extend && anchorIdx == null) extend = false;
   const q = d.points[t];
   if (!map.getBounds().pad(-0.1).contains([q.lat, q.lon])) map.panTo([q.lat, q.lon]);
   pick(t, extend);
@@ -777,8 +782,10 @@ function showEditPopup() {
   const labs = ['driving', 'biking', 'running', 'walking', 'stopped', 'dog fetch', 'dog walk'];
   const el = L.DomUtil.create('div', 'ptpop');
   el.innerHTML = `<div class="pp-info">${ed('selInfo').innerHTML}</div>
-    <div class="pp-row"><button data-act="prev" title="Previous point (left arrow; Shift extends)">&#9664; Prev</button>
-      <button data-act="next" title="Next point (right arrow; Shift extends)">Next &#9654;</button></div>
+    <div class="pp-row"><button data-act="first" title="First point (Home; Shift extends)">&#9198; First</button>
+      <button data-act="prev" title="Previous point (left arrow; Shift extends)">&#9664; Prev</button>
+      <button data-act="next" title="Next point (right arrow; Shift extends)">Next &#9654;</button>
+      <button data-act="last" title="Last point (End; Shift extends)">Last &#9197;</button></div>
     <div class="pp-row"><button data-act="flag"${flagOff ? ' disabled' : ''}>${flagText}</button>
       ${flagStart != null ? '<button data-act="flagCancel">Cancel</button>' : ''}
       ${anyFlag ? '<button data-act="unflag">Unflag</button>' : ''}</div>
@@ -793,6 +800,7 @@ function showEditPopup() {
     const b = e.target.closest('button[data-act]'); if (!b) return;
     const a = b.dataset.act;
     if (a === 'prev' || a === 'next') { step(a === 'next' ? 1 : -1, e.shiftKey); return; }
+    if (a === 'first' || a === 'last') { goTo(a === 'first' ? 0 : curDS().points.length - 1, e.shiftKey); return; }
     if (a === 'flag') actFlag(); else if (a === 'flagCancel') actFlagCancel(); else if (a === 'unflag') actUnflag();
     else if (a === 'del') actDelete(); else if (a === 'restore') actRestore(); else if (a === 'resetMove') actResetMove();
     else if (a === 'undo') undo(); else if (a === 'label') actLabel(el.querySelector('[data-r=lab]').value);
@@ -814,8 +822,10 @@ function undo() {
 }
 // arrow keys step through points; capture phase so Leaflet's keyboard panning does not also move the map
 document.addEventListener('keydown', e => {
-  if (!editing || !sel.length || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  if (!editing || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+  if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); e.stopPropagation(); goTo(e.key === 'Home' ? 0 : curDS().points.length - 1, e.shiftKey); return; }
+  if (!sel.length) return;
   e.preventDefault(); e.stopPropagation();
   step(e.key === 'ArrowRight' ? 1 : -1, e.shiftKey);
 }, true);
