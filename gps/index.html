@@ -364,6 +364,15 @@ function pieces(d) {
   if (cur.length) segs.push(cur);
   return { segs, links };
 }
+// The points on either side of each gap (lost signal, or points removed), so the jump shows in the point info and the CSV
+function gapMarks(d) {
+  const m = new Map();
+  for (const l of pieces(d).links) {
+    const s = Math.round(l.secs), why = l.removed ? `${l.removed} points removed` : 'lost signal';
+    m.set(l.a, { side: 'before', s, why }); m.set(l.b, { side: 'after', s, why });
+  }
+  return m;
+}
 // points along a gentle arc between two positions (quadratic curve bowed to one side)
 function arc(a, b, n = 24) {
   const k = Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180);
@@ -706,7 +715,8 @@ function updateSelPanel() {
       `${q.spd != null ? q.spd.toFixed(1) + ' km/h · ' : ''}${q.sats != null ? q.sats + ' sats · ' : ''}${q.hdop != null ? 'HDOP ' + q.hdop : ''}` +
       `${q.ele != null ? ' · ' + q.ele.toFixed(0) + ' m' : ''}` +
       `${q.flag ? `<br>Flag: ${esc(q.flag.replace(/;/g, ', '))}${q.ok ? ' (kept)' : ''}` : ''}${q.lab ? `<br>Label: ${esc(q.lab)}` : ''}` +
-      `${q.del ? '<br>Deleted' : ''}${q.olat != null ? '<br>Moved from original position' : ''}` + pendingNote;
+      `${q.del ? '<br>Deleted' : ''}${q.olat != null ? '<br>Moved from original position' : ''}` +
+      ((g => g ? `<br>${g.side === 'before' ? 'Last point before' : 'First point after'} a ${g.s} s gap (${g.why})` : '')(gapMarks(d).get(q))) + pendingNote;
   } else {
     const p = sel.map(i => d.points[i]);
     info.innerHTML = `<b>Points ${sel[0] + 1}–${sel[sel.length - 1] + 1}</b> (${sel.length}) · ${local(p[0])} to ${local(p[p.length - 1])}<br>` +
@@ -826,10 +836,12 @@ function download(text, filename, type) {
 // Edited track as CSV: every original point, with flags, deletions, moves and labels (training data; re-uploadable)
 function downloadCSV(d) {
   const cols = ['time_utc', 'lat', 'lon', 'ele_m', 'speed_kmh', 'course_deg', 'sats', 'hdop', 'flag_reason', 'flag_ok',
-                'ele_flag', 'deleted', 'label', 'point_name', 'orig_lat', 'orig_lon'];
+                'ele_flag', 'deleted', 'label', 'point_name', 'orig_lat', 'orig_lon', 'gap', 'gap_s'];
+  const gm = gapMarks(d);
   const v = x => x == null ? '' : String(x).includes(',') || String(x).includes('"') ? `"${String(x).replace(/"/g, '""')}"` : x;
   const rows = d.points.map(q => [q.time, q.lat, q.lon, q.ele, q.spd, q.crs, q.sats, q.hdop, q.flag, q.ok ? 1 : 0, q.eb ? 1 : 0,
-                                  q.del ? 1 : 0, q.lab, q.nm, q.olat, q.olon].map(v).join(','));
+                                  q.del ? 1 : 0, q.lab, q.nm, q.olat, q.olon,
+                                  gm.get(q)?.side, gm.get(q)?.s].map(v).join(','));
   download([cols.join(','), ...rows].join('\n') + '\n', d.name.replace(/\.(gpx|csv|txt)$/i, '') + '_edited.csv', 'text/csv');
 }
 
