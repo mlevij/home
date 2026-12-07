@@ -10,7 +10,7 @@
 <style>
   :root {
     --bg: #f6f5f2; --panel: #ffffff; --ink: #1f2328; --muted: #6a6f76; --line: #e3e1dc;
-    --accent: #2a78d6; --accent-ink: #ffffff; --danger: #b3261e;
+    --accent: #2a78d6; --accent-ink: #ffffff; --danger: #b3261e; --soft: #f3f2ee;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
@@ -26,23 +26,45 @@
   button:disabled { opacity: .45; cursor: default; }
   main { flex: 1; display: flex; min-height: 0; }
   #map { flex: 1; min-height: 0; }
-  aside { width: 320px; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column;
+  #map.editing { cursor: crosshair; }
+  aside { width: 340px; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column;
           min-height: 0; }
-  aside .head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 8px; }
+  aside .head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 4px; gap: 8px; }
   aside .head h2 { font-size: 14px; font-weight: 600; margin: 0; }
+  .opt { display: flex; align-items: center; gap: 6px; padding: 0 14px 8px; font-size: 12px; color: var(--muted); }
   #list { overflow-y: auto; padding: 0 10px 10px; flex: 1; }
   .empty { color: var(--muted); padding: 8px 4px; line-height: 1.5; }
   .item { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; margin-bottom: 8px; }
   .item.hidden { opacity: .5; }
+  .item.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .item .top { display: flex; align-items: center; gap: 8px; }
   .swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; }
   .item .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
   .item .meta { color: var(--muted); font-size: 12px; margin: 3px 0 0 20px; }
-  .item .stats { font-size: 12px; margin: 4px 0 0 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 1px 10px; }
-  .item .actions { display: flex; gap: 6px; margin: 8px 0 0 20px; }
+  .stats { font-size: 12px; margin: 6px 0 0 20px; display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; }
+  .stats dt { color: var(--muted); }
+  .stats dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .acts { font-size: 12px; margin: 6px 0 0 20px; }
+  .acts span { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .item .actions { display: flex; gap: 6px; margin: 8px 0 0 20px; flex-wrap: wrap; }
   .item .actions button { padding: 3px 8px; font-size: 12px; }
   .item .actions .rm { color: var(--danger); }
   aside .foot { border-top: 1px solid var(--line); padding: 10px 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+  /* edit panel */
+  #edit { border-bottom: 1px solid var(--line); padding: 10px 14px 12px; background: var(--soft); display: flex;
+          flex-direction: column; gap: 8px; font-size: 12px; }
+  #edit[hidden] { display: none; }
+  #edit .bar { display: flex; align-items: center; gap: 8px; }
+  #edit .bar b { flex: 1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #edit .hint { color: var(--muted); line-height: 1.45; }
+  #edit .sel { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; line-height: 1.5;
+               min-height: 2.2em; }
+  #edit .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #edit .inline { display: flex; gap: 6px; }
+  #edit .inline > :first-child { flex: 1; min-width: 0; }
+  #edit button { padding: 4px 8px; font-size: 12px; }
+  #edit select, #edit input[type=text] { font-size: 12px; padding: 4px 6px; }
   /* dialog */
   dialog { border: none; border-radius: 14px; padding: 0; width: min(420px, calc(100vw - 32px));
            box-shadow: 0 12px 40px rgba(0,0,0,.25); font-family: inherit; color: var(--ink); }
@@ -56,10 +78,16 @@
   #msg { font-size: 12px; color: var(--danger); min-height: 1em; }
   .leaflet-popup-content { font-family: 'Poppins', system-ui, sans-serif; font-size: 12px; line-height: 1.5; }
   .leaflet-popup-content b { font-weight: 600; }
+  .leaflet-tooltip { font-family: 'Poppins', system-ui, sans-serif; font-size: 12px; }
+  .edit-popup .leaflet-popup-content { margin: 10px 12px; }
+  .ptpop .pp-info { line-height: 1.45; }
+  .ptpop .pp-row { display: flex; gap: 5px; margin-top: 6px; align-items: center; }
+  .ptpop button { padding: 3px 8px; font-size: 12px; border-radius: 6px; }
+  .ptpop select, .ptpop input[type=text] { font-size: 12px; padding: 3px 5px; border-radius: 6px; flex: 1; min-width: 0; }
   @media (max-width: 760px) {
     header .note { display: none; }
     main { flex-direction: column; }
-    aside { width: 100%; height: 40vh; border-left: none; border-top: 1px solid var(--line); }
+    aside { width: 100%; height: 45vh; border-left: none; border-top: 1px solid var(--line); }
   }
 </style>
 </head>
@@ -72,7 +100,30 @@
 <main>
   <div id="map"></div>
   <aside>
+    <div id="edit" hidden>
+      <div class="bar"><b id="editName"></b><button id="undoBtn" disabled>Undo</button><button class="primary" id="doneBtn">Done</button></div>
+      <div class="hint" id="editHint">Click a point to select it, Shift+click a second point to select the stretch between,
+        drag a selected point to move it. Delete key removes the selection; Ctrl+Z undoes.</div>
+      <div class="sel" id="selInfo">Nothing selected.</div>
+      <div class="inline">
+        <select id="labelSel">
+          <option value="">No activity label</option>
+          <option>driving</option><option>biking</option><option>running</option><option>walking</option><option>stopped</option>
+          <option value="__custom">Other…</option>
+        </select>
+        <button id="labelBtn" disabled>Label selection</button>
+      </div>
+      <div class="inline"><input type="text" id="ptName" placeholder="Name this point (e.g. Home)"><button id="nameBtn" disabled>Set name</button></div>
+      <div class="inline"><button id="flagBtn" disabled>Flag from this point</button><button id="flagCancelBtn" hidden>Cancel</button></div>
+      <div class="grid">
+        <button id="delBtn" disabled>Delete selection</button>
+        <button id="restoreBtn" disabled>Restore selection</button>
+        <button id="okBtn" disabled>Unflag (keep)</button>
+        <button id="moveResetBtn" disabled>Undo moves in selection</button>
+      </div>
+    </div>
     <div class="head"><h2>Loaded tracks</h2><span id="count" class="note"></span></div>
+    <label class="opt"><span><input type="checkbox" id="hideFlagged" checked> Leave out auto-flagged points (drawn as red dots)</span></label>
     <div id="list"><div class="empty">No tracks yet. Upload a GPX or CSV file from the tracker (or any GPS app).</div></div>
     <div class="foot">
       <button id="exportBtn" disabled>Download GeoJSON</button>
@@ -116,27 +167,44 @@
 const map = L.map('map', { zoomControl: true }).setView([40.5734, -105.0865], 13);
 const usgs = 'https://basemap.nationalmap.gov/arcgis/rest/services/{s}/MapServer/tile/{z}/{y}/{x}';
 const tnm = '<a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">USGS The National Map</a>';
-const topo = L.tileLayer(usgs, { s: 'USGSTopo', maxNativeZoom: 16, maxZoom: 19, attribution: tnm }).addTo(map);
-const imagery = L.tileLayer(usgs, { s: 'USGSImageryTopo', maxNativeZoom: 16, maxZoom: 19, attribution: tnm });
+const topo = L.tileLayer(usgs, { s: 'USGSTopo', maxNativeZoom: 16, maxZoom: 20, attribution: tnm }).addTo(map);
+const imagery = L.tileLayer(usgs, { s: 'USGSImageryTopo', maxNativeZoom: 16, maxZoom: 20, attribution: tnm });
 L.control.layers({ 'USGS Topo': topo, 'USGS Imagery': imagery }, null, { position: 'topright' }).addTo(map);
 L.control.scale({ imperial: true, metric: true }).addTo(map);
+map.createPane('pointsPane').style.zIndex = 450;          // flagged dots and editable points sit above the track lines
+const canvasR = L.canvas({ padding: 0.3, tolerance: 4, pane: 'pointsPane' });
 
 // ---------- state (kept for this tab only: survives sleep and tab reloads, cleared when the tab closes) ----------
 const PALETTE = ['#2a78d6', '#d1495b', '#2e9e6a', '#c77700', '#7b4fc9', '#0f8b8d', '#b8558e', '#5d6b2f'];
+const ACT_COLOR = { driving: '#7b4fc9', biking: '#0f8b8d', running: '#c77700', walking: '#2e9e6a', stopped: '#6a6f76' };
+const FLAG_COLOR = '#d1495b';
 const STORE = 'gpsTracks.v1';
-let datasets = [];          // {id, name, device, location, kind, points:[{lat,lon,ele,time,name}], visible}
+let datasets = [];          // {id, name, device, location, kind, points:[...], visible}
 const layers = {};          // id -> Leaflet layer
 const deviceColor = {};
+let hideFlagged = true;
 
+// point fields: lat lon ele time spd(km/h|null) crs sats hdop | flag (auto, ';'-joined) ok (flag overridden)
+//               del (deleted) lab (activity label) nm (point name) olat olon (original position if moved)
+function normPoint(p) {
+  return { lat: p.lat, lon: p.lon, ele: p.ele ?? null, time: p.time ?? null, spd: p.spd ?? null, crs: p.crs ?? null,
+           sats: p.sats ?? null, hdop: p.hdop ?? null, flag: p.flag || '', ok: !!p.ok, del: !!p.del, lab: p.lab || '',
+           nm: p.nm ?? p.name ?? '', olat: p.olat ?? null, olon: p.olon ?? null, eb: !!p.eb };
+}
 function colorFor(device) {
   if (!(device in deviceColor)) deviceColor[device] = PALETTE[Object.keys(deviceColor).length % PALETTE.length];
   return deviceColor[device];
 }
+const actColor = lab => ACT_COLOR[lab] || '#b8558e';
 function save() {
-  try { sessionStorage.setItem(STORE, JSON.stringify(datasets)); } catch (e) { /* too large or blocked: memory only */ }
+  try { sessionStorage.setItem(STORE, JSON.stringify({ datasets, hideFlagged })); } catch (e) { /* too large or blocked */ }
 }
 function load() {
-  try { return JSON.parse(sessionStorage.getItem(STORE) || '[]'); } catch (e) { return []; }
+  try {
+    const s = JSON.parse(sessionStorage.getItem(STORE) || '[]');
+    if (Array.isArray(s)) return { datasets: s, hideFlagged: true };          // first version stored a bare list
+    return s;
+  } catch (e) { return { datasets: [], hideFlagged: true }; }
 }
 
 // ---------- parsing ----------
@@ -145,11 +213,10 @@ function num(v) { const n = parseFloat(v); return Number.isFinite(n) ? n : null;
 function parseGPX(text) {
   const doc = new DOMParser().parseFromString(text, 'application/xml');
   if (doc.querySelector('parsererror')) throw new Error('not a readable GPX file');
-  const pt = el => ({
-    lat: num(el.getAttribute('lat')), lon: num(el.getAttribute('lon')),
-    ele: num(el.querySelector('ele')?.textContent), time: el.querySelector('time')?.textContent || null,
-    name: el.querySelector('name')?.textContent || null,
-  });
+  const kid = (el, n) => [...el.getElementsByTagName('*')].find(c => c.localName === n)?.textContent;
+  const pt = el => ({ lat: num(el.getAttribute('lat')), lon: num(el.getAttribute('lon')), ele: num(kid(el, 'ele')),
+                      time: kid(el, 'time') || null, name: kid(el, 'name') || '', spd: (s => s == null ? null : s * 3.6)(num(kid(el, 'speed'))),
+                      sats: num(kid(el, 'sat')), hdop: num(kid(el, 'hdop')) });
   const out = [];
   const segs = [...doc.getElementsByTagName('trkseg'), ...doc.getElementsByTagName('rte')];
   const trk = [];
@@ -177,65 +244,259 @@ function parseCSV(text) {
   const head = splitCSV(lines[0]).map(h => h.toLowerCase());
   const find = names => head.findIndex(h => names.includes(h));
   const iLat = find(['lat', 'latitude', 'y']), iLon = find(['lon', 'lng', 'long', 'longitude', 'x']);
-  if (iLat < 0 || iLon < 0) throw new Error('CSV needs lat and lon columns');
-  const iEle = find(['ele', 'ele_m', 'elevation', 'alt', 'altitude']);
-  const iTime = find(['time', 'time_utc', 'timestamp', 'datetime']);
-  const iName = find(['name']);
+  if (iLat < 0 || iLon < 0) {
+    if (head.includes('ax') && head.includes('gx')) throw new Error('motion-sensor file (no positions), not a track');
+    throw new Error('CSV needs lat and lon columns');
+  }
+  const col = names => find(names);
+  const c = { ele: col(['ele', 'ele_m', 'elevation', 'alt', 'altitude']), time: col(['time', 'time_utc', 'timestamp', 'datetime']),
+              name: col(['name']), pname: col(['point_name']), spd: col(['speed_kmh']), crs: col(['course_deg']),
+              sats: col(['sats']), hdop: col(['hdop']), flag: col(['flag_reason']), ok: col(['flag_ok']),
+              del: col(['deleted']), lab: col(['label']), olat: col(['orig_lat']), olon: col(['orig_lon']) };
+  const g = (r, i) => i >= 0 ? r[i] : undefined;
   const pts = lines.slice(1).map(splitCSV).map(r => ({
-    lat: num(r[iLat]), lon: num(r[iLon]), ele: iEle >= 0 ? num(r[iEle]) : null,
-    time: iTime >= 0 ? (r[iTime] || null) : null, name: iName >= 0 ? (r[iName] || null) : null,
+    lat: num(r[iLat]), lon: num(r[iLon]), ele: num(g(r, c.ele)), time: g(r, c.time) || null,
+    name: g(r, c.name) || g(r, c.pname) || '', spd: num(g(r, c.spd)), crs: num(g(r, c.crs)), sats: num(g(r, c.sats)),
+    hdop: num(g(r, c.hdop)), flag: g(r, c.flag) || '', ok: g(r, c.ok) === '1', del: g(r, c.del) === '1',
+    lab: g(r, c.lab) || '', olat: num(g(r, c.olat)), olon: num(g(r, c.olon)),
   }));
-  return [{ kind: iName >= 0 ? 'waypoints' : 'track', points: pts }];
+  return [{ kind: c.name >= 0 ? 'waypoints' : 'track', points: pts, hasFlags: c.flag >= 0 }];
 }
 
-// ---------- statistics ----------
+// ---------- geometry ----------
 function haversine(a, b) {
   const R = 6371008.8, r = Math.PI / 180;
   const dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
+const tsec = (p, i) => { const t = Date.parse(p.time); return Number.isFinite(t) ? t / 1000 : i; };
+const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+// ---------- automatic flags (same rules as track_qc.py; none uses a fixed speed limit) ----------
+const RULES_VERSION = 2;     // bump when the rules change, so tracks already in the tab are re-flagged on reload
+function autoFlag(pts) {
+  const n = pts.length; if (n < 3) return;
+  const t = pts.map(tsec), R = pts.map(() => new Set());
+  const dt = [1], step = [0];
+  for (let i = 1; i < n; i++) { dt.push(Math.max(t[i] - t[i - 1], 1)); step.push(haversine(pts[i - 1], pts[i])); }
+  const vimp = step.map((s, i) => s / dt[i]);
+  const haveSpd = pts.some(p => p.spd != null);
+  const v = pts.map((p, i) => {
+    if (haveSpd) return (p.spd || 0) / 3.6;
+    const w = []; for (let j = Math.max(1, i - 5); j <= Math.min(n - 1, i + 5); j++) if (j !== i && j !== i + 1) w.push(vimp[j]);
+    return median(w) || 0;
+  });
+  const eles = pts.map(p => p.ele).filter(e => e != null), eleMed = median(eles);
+  pts.forEach((p, i) => { if (p.sats === 0) R[i].add('stale'); });
+  const jumps = [];
+  for (let i = 1; i < n; i++) {
+    if (step[i] > 3 * Math.max(v[i], v[i - 1]) * dt[i] + 25) { jumps.push(i); R[i].add('jump'); }
+  }
+  for (let i = 1; i < n - 1; i++) {
+    const a = step[i], b = step[i + 1], c = haversine(pts[i - 1], pts[i + 1]), span = Math.max(t[i + 1] - t[i - 1], 2) / 2;
+    if (a > 60 && b > 60 && c < 20 * span + v[i] * 2 * span) R[i].add('spike');
+  }
+  // vertical: height changing faster than ground travel (only moves away from the local height; the jump back is
+  // the recovery); height_off: far from the local median height. A failing 3-D solution shows first in height.
+  const lmed = localMedians(pts, t);
+  for (let i = 0; i < n; i++) {
+    const p = pts[i];
+    if (i && p.ele != null && pts[i - 1].ele != null && lmed[i] != null &&
+        Math.abs(p.ele - pts[i - 1].ele) / dt[i] > 10 && Math.abs(p.ele - lmed[i]) > Math.abs(pts[i - 1].ele - lmed[i])) R[i].add('vertical');
+    if (p.ele != null && lmed[i] != null && Math.abs(p.ele - lmed[i]) > 100) R[i].add('height_off');
+  }
+  // displaced: between two breaks (a jump, or the end of a signal gap > 10 s) when the second is a jump
+  const jumpSet = new Set(jumps);
+  const breaks = [...new Set([...jumps, ...dt.map((x, i) => i && x > 10 ? i : -1).filter(i => i > 0)])].sort((a, b) => a - b);
+  for (let k = 0; k + 1 < breaks.length; k++) {
+    const a = breaks[k], b = breaks[k + 1];
+    if (!jumpSet.has(b) || t[b] - t[a] > 300) continue;
+    const segE = []; for (let i = a; i < b; i++) if (pts[i].ele != null) segE.push(pts[i].ele);
+    const offEle = eleMed != null && segE.length && Math.abs(median(segE) - eleMed) > 100;
+    const outBack = haversine(pts[a - 1], pts[b]) < Math.max(step[a], step[b]) / 3;
+    if (offEle || outBack) { for (let i = a; i < b; i++) R[i].add('displaced'); R[b].delete('jump'); }
+  }
+  pts.forEach((p, i) => { p.flag = [...R[i]].sort().join(';'); });
+}
+
+// Elevation check (separate from position): GPS height can drift hundreds of metres indoors while the horizontal
+// position still looks fine. Heights more than 50 m from the median of the surrounding +/- 5 min are marked (eb) and
+// left out of elevation gain; the point itself is kept.
+function localMedians(pts, t, win = 300) {      // median height within +/- win seconds of each point
+  const n = pts.length, out = new Array(n).fill(null);
+  let lo = 0, hi = 0;
+  for (let i = 0; i < n; i++) {
+    while (t[lo] < t[i] - win) lo++;
+    while (hi < n - 1 && t[hi + 1] <= t[i] + win) hi++;
+    const w = []; for (let j = lo; j <= hi; j++) if (pts[j].ele != null) w.push(pts[j].ele);
+    out[i] = median(w);
+  }
+  return out;
+}
+function eleCheck(pts) {
+  const lmed = localMedians(pts, pts.map(tsec));
+  pts.forEach((p, i) => { p.eb = p.ele != null && lmed[i] != null && Math.abs(p.ele - lmed[i]) > 50; });
+}
+
+// ---------- which points count ----------
+const isFlagged = p => p.flag && !p.ok;
+const kept = p => !p.del && !(hideFlagged && isFlagged(p));
+
+// Split the kept points into known pieces wherever points were left out (flagged or deleted) or the signal dropped
+// for more than GAP_LINE_S. Each gap between pieces is drawn as a dotted "unknown" arc and adds no distance.
+const GAP_LINE_S = 30;
+function pieces(d) {
+  const segs = [], links = [];
+  let cur = [], prevIdx = -1;
+  d.points.forEach((q, i) => {
+    if (!kept(q)) return;
+    if (cur.length) {
+      const prev = cur[cur.length - 1], secs = tsec(q, i) - tsec(prev, prevIdx);
+      if (i - prevIdx > 1 || secs > GAP_LINE_S) {
+        links.push({ a: prev, b: q, removed: i - prevIdx - 1, secs });
+        segs.push(cur); cur = [];
+      }
+    }
+    cur.push(q); prevIdx = i;
+  });
+  if (cur.length) segs.push(cur);
+  return { segs, links };
+}
+// points along a gentle arc between two positions (quadratic curve bowed to one side)
+function arc(a, b, n = 24) {
+  const k = Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180);
+  const dx = (b.lon - a.lon) * k, dy = b.lat - a.lat;
+  const cx = (a.lon * k + b.lon * k) / 2 - dy * 0.22, cy = (a.lat + b.lat) / 2 + dx * 0.22;
+  const out = [];
+  for (let s = 0; s <= n; s++) {
+    const u = s / n, x = (1 - u) ** 2 * a.lon * k + 2 * (1 - u) * u * cx + u * u * b.lon * k;
+    const y = (1 - u) ** 2 * a.lat + 2 * (1 - u) * u * cy + u * u * b.lat;
+    out.push([y, x / k]);
+  }
+  return out;
+}
+
+// ---------- statistics (same filters as the tracker's Trip page) ----------
+// GPS height wanders tens of metres from second to second, so elevation gain uses a +/- 2 min median of the heights
+// and a 5 m step. It is still approximate; a barometric sensor would be needed for an accurate figure.
+const MIN_MOVE_M = 3, MOVING_KMH = 1.5, ELEV_STEP_M = 5, ELEV_SMOOTH_S = 120, MAX_GAP_S = 5;
+function elevationGain(p) {
+  const e = p.filter(q => q.ele != null && !q.eb), t = e.map(tsec);
+  let gain = 0, ref = null, lo = 0, hi = 0;
+  for (let i = 0; i < e.length; i++) {
+    while (t[lo] < t[i] - ELEV_SMOOTH_S) lo++;
+    while (hi < e.length - 1 && t[hi + 1] <= t[i] + ELEV_SMOOTH_S) hi++;
+    const w = []; for (let j = lo; j <= hi; j++) w.push(e[j].ele);
+    const h = median(w);
+    if (ref == null) ref = h;
+    else if (h - ref >= ELEV_STEP_M) { gain += h - ref; ref = h; }
+    else if (ref - h >= ELEV_STEP_M) ref = h;
+  }
+  return gain;
+}
 function stats(d) {
-  const p = d.points;
-  let dist = 0, gain = 0, ref = null;
-  for (let i = 1; i < p.length; i++) dist += haversine(p[i - 1], p[i]);
-  for (const q of p) {               // 3 m hysteresis so GPS elevation noise does not add up
-    if (q.ele == null) continue;
-    if (ref == null) ref = q.ele;
-    else if (q.ele - ref >= 3) { gain += q.ele - ref; ref = q.ele; }
-    else if (ref - q.ele >= 3) ref = q.ele;
+  const all = d.points, p = all.filter(kept);
+  const out = { n: all.length, kept: p.length, flagged: all.filter(isFlagged).length, deleted: all.filter(q => q.del).length,
+                dist: 0, gain: 0, dur: null, moving: 0, max: null, start: null, end: null, acts: {} };
+  if (!p.length) return out;
+  const haveSpd = p.some(q => q.spd != null);
+  out.gain = elevationGain(p);
+  const linkStart = new Set(pieces(d).links.map(l => l.b));   // first point after an unknown gap
+  out.unknown = pieces(d).links.reduce((s, l) => s + l.secs, 0);
+  let anchor = p[0];
+  for (let i = 0; i < p.length; i++) {
+    const q = p[i];
+    if (!i) continue;
+    if (linkStart.has(q)) { anchor = q; continue; }          // across a gap: path unknown, nothing added
+    const prev = p[i - 1], dt = Math.max(tsec(q, i) - tsec(prev, i - 1), 1), step = haversine(prev, q);
+    const kmh = haveSpd ? (q.spd || 0) : step / dt * 3.6;
+    if (haveSpd ? q.spd != null : dt <= MAX_GAP_S) out.max = Math.max(out.max ?? 0, kmh);
+    let add = 0;
+    if (kmh > MOVING_KMH) {
+      if (dt <= MAX_GAP_S) out.moving += dt;
+      const d2 = haversine(anchor, q);
+      if (d2 >= MIN_MOVE_M) { add = d2; anchor = q; }  // steps add up from the last counted point
+    } else anchor = q;
+    out.dist += add;
+    if (q.lab) {
+      const a = out.acts[q.lab] ??= { time: 0, dist: 0 };
+      if (dt <= MAX_GAP_S) a.time += dt; a.dist += add;
+    }
   }
   const t = p.map(q => Date.parse(q.time)).filter(Number.isFinite);
-  const dur = t.length > 1 ? (Math.max(...t) - Math.min(...t)) / 1000 : null;
-  return { n: p.length, dist, gain, dur, start: t.length ? new Date(Math.min(...t)) : null };
+  if (t.length > 1) { out.dur = (t[t.length - 1] - t[0]) / 1000; out.start = new Date(t[0]); out.end = new Date(t[t.length - 1]); }
+  else if (t.length) out.start = new Date(t[0]);
+  return out;
 }
 const fmtDist = m => m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2)} km (${(m / 1609.344).toFixed(2)} mi)`;
 const fmtDur = s => s == null ? '–' : `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+const fmtSpd = k => k == null || !Number.isFinite(k) ? '–' : `${k.toFixed(1)} km/h (${(k / 1.609344).toFixed(1)} mph)`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// ---------- drawing ----------
-function popupHTML(d, s) {
-  return `<b>${esc(d.name)}</b><br>${esc(d.device)}${d.location ? ' · ' + esc(d.location) : ''}<br>` +
-    (s.start ? `${s.start.toLocaleString()}<br>` : '') +
-    (d.kind === 'track' ? `${fmtDist(s.dist)} · ${fmtDur(s.dur)} · +${Math.round(s.gain)} m` : `${s.n} waypoints`);
+function statsHTML(s) {
+  const avg = s.moving > 0 ? s.dist / s.moving * 3.6 : null;
+  return `<dl class="stats">
+    <dt>Distance</dt><dd>${fmtDist(s.dist)}</dd>
+    <dt>Elapsed</dt><dd>${fmtDur(s.dur)}</dd>
+    <dt>Moving time</dt><dd>${fmtDur(s.moving)}</dd>
+    <dt>Avg moving</dt><dd>${fmtSpd(avg)}</dd>
+    <dt>Max speed</dt><dd>${fmtSpd(s.max)}</dd>
+    <dt>Elev. gain</dt><dd title="From GPS height, smoothed; approximate">≈ +${Math.round(s.gain)} m</dd>
+    <dt>Points</dt><dd>${s.kept} of ${s.n}${s.flagged ? ` · ${s.flagged} flagged` : ''}${s.deleted ? ` · ${s.deleted} deleted` : ''}</dd>
+    ${s.unknown ? `<dt>No position</dt><dd>${fmtDur(s.unknown)} (dotted)</dd>` : ''}
+  </dl>` + (Object.keys(s.acts).length ? `<div class="acts">` + Object.entries(s.acts).map(([k, a]) =>
+    `<span><i class="dot" style="background:${actColor(k)}"></i>${esc(k)} ${fmtDur(a.time)} · ${fmtDist(a.dist).split(' (')[0]}</span>`).join('') + `</div>` : '');
 }
 
+// ---------- drawing ----------
 function draw(d) {
-  const color = colorFor(d.device), s = stats(d);
+  if (layers[d.id]) map.removeLayer(layers[d.id]);
+  const color = colorFor(d.device);
   let layer;
   if (d.kind === 'track') {
-    const ll = d.points.map(p => [p.lat, p.lon]);
-    layer = L.featureGroup([
-      L.polyline(ll, { color: '#fff', weight: 6, opacity: .8 }),
-      L.polyline(ll, { color, weight: 3.5 }),
-      L.circleMarker(ll[0], { radius: 5, color: '#fff', weight: 2, fillColor: '#2e9e6a', fillOpacity: 1 }).bindTooltip('Start'),
-      L.circleMarker(ll[ll.length - 1], { radius: 5, color: '#fff', weight: 2, fillColor: '#d1495b', fillOpacity: 1 }).bindTooltip('End'),
-    ]);
-    layer.bindPopup(popupHTML(d, s));
+    const p = d.points.filter(kept);
+    const ll = p.map(q => [q.lat, q.lon]);
+    const { segs, links } = pieces(d);
+    const parts = [];
+    // unknown gaps: dotted arc from the last known point to the next ("no position data for this part")
+    for (const l of links) {
+      const a = arc(l.a, l.b);
+      const tip = `No reliable position for ${fmtDur(l.secs)}${l.removed ? ` (${l.removed} point${l.removed > 1 ? 's' : ''} left out)` : ' (signal lost)'}`;
+      parts.push(L.polyline(a, { color: '#fff', weight: 7, opacity: .8, dashArray: '1 9', lineCap: 'round' }));
+      parts.push(L.polyline(a, { color, weight: 4.5, opacity: 1, dashArray: '1 9', lineCap: 'round' }).bindTooltip(tip, { sticky: true }));
+    }
+    for (const s of segs) {
+      const sl = s.map(q => [q.lat, q.lon]);
+      parts.push(L.polyline(sl, { color: '#fff', weight: 6, opacity: .8 }), L.polyline(sl, { color, weight: 3.5 }));
+      // labelled stretches drawn over the track in their activity colour
+      let run = [];
+      const flush = lab => { if (run.length > 1) parts.push(L.polyline(run, { color: actColor(lab), weight: 4.5 })); };
+      for (let i = 0; i < s.length; i++) {
+        if (i && s[i].lab !== s[i - 1].lab) { flush(s[i - 1].lab); run = []; if (s[i].lab) run.push([s[i - 1].lat, s[i - 1].lon]); }
+        if (s[i].lab) run.push([s[i].lat, s[i].lon]);
+      }
+      if (s.length) flush(s[s.length - 1].lab);
+    }
+    if (hideFlagged && editing !== d.id) {     // flagged points stay visible as small red dots
+      for (const q of d.points) if (!q.del && isFlagged(q))
+        parts.push(L.circleMarker([q.lat, q.lon], { renderer: canvasR, radius: 2.5, stroke: false, fillColor: FLAG_COLOR, fillOpacity: .8 })
+          .bindTooltip(`Auto-flagged: ${esc(q.flag)}`));
+    }
+    if (ll.length) {
+      const sName = p[0].nm || 'Start', eName = p[p.length - 1].nm || 'End';
+      parts.push(L.circleMarker(ll[0], { radius: 6, color: '#fff', weight: 2, fillColor: '#2e9e6a', fillOpacity: 1 }).bindTooltip(esc(sName)));
+      parts.push(L.circleMarker(ll[ll.length - 1], { radius: 6, color: '#fff', weight: 2, fillColor: '#d1495b', fillOpacity: 1 }).bindTooltip(esc(eName)));
+    }
+    for (const q of p.slice(1, -1)) if (q.nm)
+      parts.push(L.circleMarker([q.lat, q.lon], { radius: 5, color: '#fff', weight: 2, fillColor: '#1f2328', fillOpacity: 1 }).bindTooltip(esc(q.nm)));
+    layer = L.featureGroup(parts);
+    if (editing !== d.id) layer.bindPopup(() => { const s = stats(d); return `<b>${esc(d.name)}</b><br>${esc(d.device)}${d.location ? ' · ' + esc(d.location) : ''}` +
+      (s.start ? `<br>${s.start.toLocaleString()}` : '') + statsHTML(s).replace(/class="(stats|acts)"/g, 'class="$1" style="margin-left:0"'); });
   } else {
-    layer = L.featureGroup(d.points.map(p => L.circleMarker([p.lat, p.lon],
+    layer = L.featureGroup(d.points.filter(q => !q.del).map(p => L.circleMarker([p.lat, p.lon],
       { radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 })
-      .bindPopup(`<b>${esc(p.name || 'Waypoint')}</b><br>${esc(d.device)}${d.location ? ' · ' + esc(d.location) : ''}<br>` +
+      .bindPopup(`<b>${esc(p.nm || 'Waypoint')}</b><br>${esc(d.device)}${d.location ? ' · ' + esc(d.location) : ''}<br>` +
                  `${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}${p.ele != null ? `<br>${p.ele.toFixed(1)} m` : ''}` +
                  `${p.time ? `<br>${esc(p.time)}` : ''}`)));
   }
@@ -253,61 +514,321 @@ function renderList() {
   }
   list.innerHTML = datasets.map(d => {
     const s = stats(d);
-    const body = d.kind === 'track'
-      ? `<div class="stats"><span>${fmtDist(s.dist)}</span><span>${fmtDur(s.dur)}</span>
-         <span>+${Math.round(s.gain)} m gain</span><span>${s.n} points</span></div>`
-      : `<div class="stats"><span>${s.n} waypoints</span></div>`;
-    return `<div class="item${d.visible ? '' : ' hidden'}" data-id="${d.id}">
+    const body = d.kind === 'track' ? statsHTML(s) : `<dl class="stats"><dt>Waypoints</dt><dd>${s.kept}</dd></dl>`;
+    return `<div class="item${d.visible ? '' : ' hidden'}${editing === d.id ? ' active' : ''}" data-id="${d.id}">
       <div class="top"><span class="swatch" style="background:${colorFor(d.device)}"></span>
         <span class="name" title="${esc(d.name)}">${esc(d.name)}</span></div>
-      <div class="meta">${esc(d.device)}${d.location ? ' · ' + esc(d.location) : ''}${s.start ? ' · ' + s.start.toLocaleDateString() : ''}</div>
+      <div class="meta">${esc(d.device)}${d.location ? ' · ' + esc(d.location) : ''}${s.start ? ' · ' + s.start.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : ''}</div>
       ${body}
       <div class="actions"><button data-a="zoom">Zoom to</button>
-        <button data-a="toggle">${d.visible ? 'Hide' : 'Show'}</button><button data-a="rm" class="rm">Remove</button></div>
+        <button data-a="toggle">${d.visible ? 'Hide' : 'Show'}</button>
+        ${d.kind === 'track' ? `<button data-a="edit">${editing === d.id ? 'Editing…' : 'Edit points'}</button><button data-a="csv">Download CSV</button>` : ''}
+        <button data-a="rm" class="rm">Remove</button></div>
     </div>`;
   }).join('');
 }
 
 function fitAll() {
-  const vis = datasets.filter(d => d.visible).map(d => layers[d.id]);
+  const vis = datasets.filter(d => d.visible && layers[d.id]?.getLayers().length).map(d => layers[d.id]);
   if (vis.length) map.fitBounds(L.featureGroup(vis).getBounds(), { padding: [30, 30], maxZoom: 17 });
 }
+function refresh(d) { if (d) draw(d); if (editing) drawEdit(); renderList(); save(); }
 
 document.getElementById('list').addEventListener('click', e => {
   const btn = e.target.closest('button'); if (!btn) return;
   const id = btn.closest('.item').dataset.id, d = datasets.find(x => x.id === id), layer = layers[id];
-  if (btn.dataset.a === 'zoom') { if (!d.visible) { d.visible = true; layer.addTo(map); } map.fitBounds(layer.getBounds(), { padding: [30, 30], maxZoom: 17 }); }
-  if (btn.dataset.a === 'toggle') { d.visible = !d.visible; d.visible ? layer.addTo(map) : map.removeLayer(layer); }
-  if (btn.dataset.a === 'rm') { map.removeLayer(layer); delete layers[id]; datasets = datasets.filter(x => x.id !== id); }
+  const a = btn.dataset.a;
+  if (a === 'zoom') { if (!d.visible) { d.visible = true; layer.addTo(map); } if (layer.getLayers().length) map.fitBounds(layer.getBounds(), { padding: [30, 30], maxZoom: 17 }); }
+  if (a === 'toggle') { d.visible = !d.visible; d.visible ? layer.addTo(map) : map.removeLayer(layer); if (!d.visible && editing === id) stopEdit(); }
+  if (a === 'rm') { if (editing === id) stopEdit(); map.removeLayer(layer); delete layers[id]; datasets = datasets.filter(x => x.id !== id); }
+  if (a === 'edit') { editing === id ? stopEdit() : startEdit(d); return; }
+  if (a === 'csv') { downloadCSV(d); return; }
   save(); renderList();
 });
 
+document.getElementById('hideFlagged').addEventListener('change', e => {
+  hideFlagged = e.target.checked; datasets.forEach(draw); refresh();
+});
+
 document.getElementById('clearBtn').addEventListener('click', () => {
+  stopEdit();
   for (const id in layers) { map.removeLayer(layers[id]); delete layers[id]; }
   datasets = []; save(); renderList();
 });
 
-// GeoJSON export (ArcGIS Pro: JSON To Features; QGIS and Google Earth Pro also read it)
-document.getElementById('exportBtn').addEventListener('click', () => {
-  const features = datasets.flatMap(d => {
-    const props = { file: d.name, device: d.device, location: d.location || null };
-    if (d.kind === 'track') {
-      const s = stats(d);
-      return [{ type: 'Feature', properties: { ...props, start_utc: s.start?.toISOString() || null, distance_m: Math.round(s.dist),
-        duration_s: s.dur, gain_m: Math.round(s.gain), points: s.n },
-        geometry: { type: 'LineString', coordinates: d.points.map(p => p.ele != null ? [p.lon, p.lat, p.ele] : [p.lon, p.lat]) } }];
-    }
-    return d.points.map(p => ({ type: 'Feature', properties: { ...props, name: p.name, time_utc: p.time, ele_m: p.ele },
-      geometry: { type: 'Point', coordinates: [p.lon, p.lat] } }));
-  });
-  download(JSON.stringify({ type: 'FeatureCollection', features }), 'gps_tracks.geojson', 'application/geo+json');
+// ---------- point editing ----------
+let editing = null;          // id of the track being edited
+let sel = [];                // selected point indexes (contiguous)
+let anchorIdx = null;        // first click of a Shift+click range
+let undoStack = [];
+let editLayer = null;
+let flagStart = null;        // index where a manual flag starts, waiting for "Resume path here"
+const EDIT_MAX_VISIBLE = 6000;
+const ed = id => document.getElementById(id);
+const curDS = () => datasets.find(x => x.id === editing);
+
+function snapshot() {
+  const d = curDS();
+  undoStack.push(JSON.stringify(d.points));
+  if (undoStack.length > 40) undoStack.shift();
+  ed('undoBtn').disabled = false;
+}
+function startEdit(d) {
+  stopEdit();
+  editing = d.id; sel = []; anchorIdx = null; undoStack = []; flagStart = null;
+  if (!d.visible) { d.visible = true; }
+  ed('edit').hidden = false; ed('editName').textContent = d.name; ed('undoBtn').disabled = true;
+  ed('map').classList.add('editing');
+  draw(d); drawEdit(); renderList(); updateSelInfo();
+  if (map.getZoom() < 15 && layers[d.id].getLayers().length) map.fitBounds(layers[d.id].getBounds(), { padding: [30, 30] });
+}
+function stopEdit() {
+  if (!editing) return;
+  const d = curDS(); editing = null; sel = []; flagStart = null;
+  if (editLayer) { map.removeLayer(editLayer); editLayer = null; }
+  if (editPopup) map.closePopup(editPopup);
+  ed('edit').hidden = true; ed('map').classList.remove('editing');
+  if (d) draw(d);
+  renderList(); save();
+}
+function pointStyle(q, i, d) {
+  if (i === flagStart) return { renderer: canvasR, radius: 8, weight: 3, color: FLAG_COLOR, fillColor: '#ffffff', fillOpacity: 1 };
+  const selected = sel.includes(i);
+  let fill = q.lab ? actColor(q.lab) : colorFor(d.device);
+  if (isFlagged(q)) fill = FLAG_COLOR;
+  return { renderer: canvasR, radius: selected ? 6 : 3.5, weight: selected ? 2.5 : 1, color: selected ? '#1f2328' : '#ffffff',
+           fillColor: q.del ? '#ffffff' : fill, fillOpacity: q.del ? 0.3 : 1, opacity: q.del ? 0.6 : 1, dashArray: q.del ? '2 2' : null };
+}
+function drawEdit() {
+  if (editLayer) { map.removeLayer(editLayer); editLayer = null; }
+  const d = curDS(); if (!d) return;
+  const b = map.getBounds().pad(0.2);
+  const idx = []; d.points.forEach((q, i) => { if (b.contains([q.lat, q.lon])) idx.push(i); });
+  if (idx.length > EDIT_MAX_VISIBLE) {
+    ed('editHint').textContent = `Zoom in to edit: ${idx.length.toLocaleString()} points in view (up to ${EDIT_MAX_VISIBLE.toLocaleString()} are shown as editable).`;
+    return;
+  }
+  ed('editHint').textContent = 'Click a point to select it, Shift+click a second point to select the stretch between, drag a selected point to move it. Delete key removes the selection; Ctrl+Z undoes.';
+  editLayer = L.layerGroup(idx.map(i => {
+    const q = d.points[i];
+    const m = L.circleMarker([q.lat, q.lon], pointStyle(q, i, d));
+    m.on('mousedown', ev => beginDrag(ev, i, m));
+    m.on('click', ev => { L.DomEvent.stop(ev); pick(i, ev.originalEvent.shiftKey); });
+    return m;
+  })).addTo(map);
+}
+map.on('moveend', () => { if (editing) drawEdit(); });
+
+function pick(i, shift) {
+  if (shift && anchorIdx != null) { const a = Math.min(anchorIdx, i), b = Math.max(anchorIdx, i); sel = []; for (let k = a; k <= b; k++) sel.push(k); }
+  else { sel = [i]; anchorIdx = i; }
+  drawEdit(); updateSelInfo();
+}
+let skipClick = false;       // the click that ends a drag should not clear the selection
+map.on('click', () => {
+  if (skipClick) { skipClick = false; return; }
+  if (editing && sel.length) { sel = []; anchorIdx = null; drawEdit(); updateSelInfo(); }
 });
 
+// Dragging uses plain browser mouse events (Leaflet does not pass map mousemove through while a canvas point is held)
+let drag = null;
+function beginDrag(ev, i, marker) {
+  if (!sel.includes(i) || sel.length !== 1) return;      // drag only a single selected point
+  L.DomEvent.stop(ev);
+  map.dragging.disable();
+  drag = { i, marker, latlng: null };
+  document.addEventListener('mousemove', onDragMove);
+  document.addEventListener('mouseup', onDragEnd);
+}
+function onDragMove(e) {
+  if (!drag) return;
+  drag.latlng = map.mouseEventToLatLng(e);
+  drag.marker.setLatLng(drag.latlng);
+}
+function onDragEnd() {
+  document.removeEventListener('mousemove', onDragMove);
+  document.removeEventListener('mouseup', onDragEnd);
+  map.dragging.enable();
+  if (!drag) return;
+  const { i, latlng } = drag; drag = null;
+  if (!latlng) return;
+  skipClick = true; setTimeout(() => { skipClick = false; }, 300);
+  const d = curDS(); snapshot();
+  const q = d.points[i];
+  if (q.olat == null) { q.olat = q.lat; q.olon = q.lon; }
+  q.lat = +latlng.lat.toFixed(7); q.lon = +latlng.lng.toFixed(7);
+  refresh(d); updateSelInfo();
+}
+
+function updateSelInfo() { updateSelPanel(); showEditPopup(); }
+function updateSelPanel() {
+  const d = curDS(), info = ed('selInfo');
+  const any = !!(d && sel.length);
+  for (const b of ['labelBtn', 'delBtn', 'restoreBtn', 'okBtn', 'moveResetBtn']) ed(b).disabled = !any;
+  ed('nameBtn').disabled = !(d && sel.length === 1);
+  // manual flag: "Flag from this point" -> select the first good point after the stretch -> "Resume path here"
+  const fb = ed('flagBtn');
+  ed('flagCancelBtn').hidden = flagStart == null;
+  if (flagStart != null) {
+    fb.textContent = 'Resume path here';
+    fb.disabled = !(d && sel.length === 1 && sel[0] !== flagStart);
+  } else {
+    fb.textContent = sel.length > 1 ? 'Flag selection' : 'Flag from this point';
+    fb.disabled = !any;
+  }
+  if (flagStart != null && d) {
+    const q = d.points[flagStart];
+    const t = Date.parse(q.time);
+    const from = `Flagging from point ${flagStart + 1}${Number.isFinite(t) ? ' (' + new Date(t).toLocaleTimeString() + ')' : ''}. ` +
+                 'Select the first good point after the stretch, then Resume path here.';
+    if (!any) { info.textContent = from; return; }
+    info.dataset.pending = from;
+  }
+  if (!any) { info.textContent = 'Nothing selected.'; ed('ptName').value = ''; return; }
+  const pendingNote = flagStart != null ? `<br><i>${esc(info.dataset.pending || '')}</i>` : '';
+  const local = q => { const t = Date.parse(q.time); return Number.isFinite(t) ? new Date(t).toLocaleTimeString() : '–'; };
+  if (sel.length === 1) {
+    const i = sel[0], q = d.points[i];
+    ed('ptName').value = q.nm || '';
+    info.innerHTML = `<b>Point ${i + 1} of ${d.points.length}</b> · ${local(q)}<br>` +
+      `${q.spd != null ? q.spd.toFixed(1) + ' km/h · ' : ''}${q.sats != null ? q.sats + ' sats · ' : ''}${q.hdop != null ? 'HDOP ' + q.hdop : ''}` +
+      `${q.ele != null ? ' · ' + q.ele.toFixed(0) + ' m' : ''}` +
+      `${q.flag ? `<br>Flag: ${esc(q.flag.replace(/;/g, ', '))}${q.ok ? ' (kept)' : ''}` : ''}${q.lab ? `<br>Label: ${esc(q.lab)}` : ''}` +
+      `${q.del ? '<br>Deleted' : ''}${q.olat != null ? '<br>Moved from original position' : ''}` + pendingNote;
+  } else {
+    const p = sel.map(i => d.points[i]);
+    info.innerHTML = `<b>Points ${sel[0] + 1}–${sel[sel.length - 1] + 1}</b> (${sel.length}) · ${local(p[0])} to ${local(p[p.length - 1])}<br>` +
+      `${p.filter(isFlagged).length} flagged · ${p.filter(q => q.del).length} deleted · ` +
+      `labels: ${[...new Set(p.map(q => q.lab || 'none'))].map(esc).join(', ')}` + pendingNote;
+    ed('ptName').value = '';
+  }
+}
+function applySel(fn) { const d = curDS(); if (!d || !sel.length) return; snapshot(); sel.forEach(i => fn(d.points[i])); refresh(d); updateSelInfo(); }
+
+// ---- edit actions (used by the side panel and by the popup on the selected point) ----
+function addManualFlag(q) { const s = new Set(q.flag ? q.flag.split(';') : []); s.add('manual'); q.flag = [...s].sort().join(';'); q.ok = false; }
+function actLabel(lab) {
+  if (lab === '__custom') { lab = (prompt('Activity label') || '').trim().toLowerCase(); if (!lab) return; }
+  applySel(q => { q.lab = lab; });
+}
+function actName(v) { applySel(q => { q.nm = v.trim(); }); }
+function actFlag() {
+  const d = curDS(); if (!d || !sel.length) return;
+  if (flagStart == null && sel.length > 1) { applySel(addManualFlag); return; }      // a Shift+click stretch: flag it all
+  if (flagStart == null) { flagStart = sel[0]; sel = []; anchorIdx = null; drawEdit(); updateSelInfo(); return; }
+  // resume: flag from the start point up to, not including, the selected good point (either direction)
+  const j = sel[0];
+  const [a, b] = j > flagStart ? [flagStart, j - 1] : [j + 1, flagStart];
+  snapshot();
+  for (let k = a; k <= b; k++) addManualFlag(d.points[k]);
+  flagStart = null; sel = [j]; anchorIdx = j;
+  refresh(d); updateSelInfo();
+}
+function actFlagCancel() { flagStart = null; drawEdit(); updateSelInfo(); }
+function actDelete() { applySel(q => { q.del = true; }); }
+function actRestore() { applySel(q => { q.del = false; }); }
+function actUnflag() {                                  // removes a manual flag; overrides an automatic one
+  applySel(q => { if (!q.flag) return; q.flag = q.flag.split(';').filter(x => x && x !== 'manual').join(';'); if (q.flag) q.ok = true; });
+}
+function actResetMove() { applySel(q => { if (q.olat != null) { q.lat = q.olat; q.lon = q.olon; q.olat = q.olon = null; } }); }
+
+ed('labelBtn').addEventListener('click', () => actLabel(ed('labelSel').value));
+ed('nameBtn').addEventListener('click', () => actName(ed('ptName').value));
+ed('flagBtn').addEventListener('click', actFlag);
+ed('flagCancelBtn').addEventListener('click', actFlagCancel);
+ed('delBtn').addEventListener('click', actDelete);
+ed('restoreBtn').addEventListener('click', actRestore);
+ed('okBtn').addEventListener('click', actUnflag);
+ed('moveResetBtn').addEventListener('click', actResetMove);
+
+// ---- popup on the selected point, with the same actions ----
+let editPopup = null;
+function showEditPopup() {
+  const d = curDS();
+  if (!d || !editing || !sel.length) { if (editPopup) map.closePopup(editPopup); return; }
+  const single = sel.length === 1, i = sel[sel.length - 1], q = d.points[i];
+  const pts = sel.map(k => d.points[k]);
+  const allDel = pts.every(p => p.del), anyFlag = pts.some(p => p.flag && !(p.ok && !p.flag.includes('manual')));
+  const flagText = flagStart != null ? 'Resume path here' : single ? 'Flag from here' : 'Flag selection';
+  const flagOff = flagStart != null && (!single || sel[0] === flagStart);
+  const curLab = single ? q.lab : '';
+  const labs = ['driving', 'biking', 'running', 'walking', 'stopped'];
+  const el = L.DomUtil.create('div', 'ptpop');
+  el.innerHTML = `<div class="pp-info">${ed('selInfo').innerHTML}</div>
+    <div class="pp-row"><button data-act="flag"${flagOff ? ' disabled' : ''}>${flagText}</button>
+      ${flagStart != null ? '<button data-act="flagCancel">Cancel</button>' : ''}
+      ${anyFlag ? '<button data-act="unflag">Unflag</button>' : ''}</div>
+    <div class="pp-row"><button data-act="${allDel ? 'restore' : 'del'}">${allDel ? 'Restore' : 'Delete'}</button>
+      ${pts.some(p => p.olat != null) ? '<button data-act="resetMove">Undo move</button>' : ''}
+      <button data-act="undo"${undoStack.length ? '' : ' disabled'}>Undo</button></div>
+    <div class="pp-row"><select data-r="lab"><option value="">No label</option>${labs.map(l => `<option${l === curLab ? ' selected' : ''}>${l}</option>`).join('')}
+      ${curLab && !labs.includes(curLab) ? `<option selected>${esc(curLab)}</option>` : ''}<option value="__custom">Other…</option></select>
+      <button data-act="label">Label</button></div>
+    ${single ? `<div class="pp-row"><input type="text" data-r="name" value="${esc(q.nm)}" placeholder="Name (e.g. Home)"><button data-act="name">Name</button></div>` : ''}`;
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const a = b.dataset.act;
+    if (a === 'flag') actFlag(); else if (a === 'flagCancel') actFlagCancel(); else if (a === 'unflag') actUnflag();
+    else if (a === 'del') actDelete(); else if (a === 'restore') actRestore(); else if (a === 'resetMove') actResetMove();
+    else if (a === 'undo') undo(); else if (a === 'label') actLabel(el.querySelector('[data-r=lab]').value);
+    else if (a === 'name') actName(el.querySelector('[data-r=name]').value);
+  });
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.r === 'name') actName(e.target.value); });
+  L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el);
+  if (!editPopup) editPopup = L.popup({ closeOnClick: false, autoClose: false, maxWidth: 270, offset: [0, -6], className: 'edit-popup' });
+  editPopup.setLatLng([q.lat, q.lon]).setContent(el);
+  if (!map.hasLayer(editPopup)) editPopup.openOn(map);
+}
+ed('undoBtn').addEventListener('click', undo);
+ed('doneBtn').addEventListener('click', stopEdit);
+function undo() {
+  const d = curDS(); if (!d || !undoStack.length) return;
+  d.points = JSON.parse(undoStack.pop());
+  ed('undoBtn').disabled = !undoStack.length;
+  refresh(d); updateSelInfo();
+}
+document.addEventListener('keydown', e => {
+  if (!editing || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); applySel(q => { q.del = true; }); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  if (e.key === 'Escape') { if (flagStart != null) flagStart = null; else { sel = []; anchorIdx = null; } drawEdit(); updateSelInfo(); }
+});
+
+// ---------- downloads ----------
 function download(text, filename, type) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type })); a.download = filename; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+
+// Edited track as CSV: every original point, with flags, deletions, moves and labels (training data; re-uploadable)
+function downloadCSV(d) {
+  const cols = ['time_utc', 'lat', 'lon', 'ele_m', 'speed_kmh', 'course_deg', 'sats', 'hdop', 'flag_reason', 'flag_ok',
+                'ele_flag', 'deleted', 'label', 'point_name', 'orig_lat', 'orig_lon'];
+  const v = x => x == null ? '' : String(x).includes(',') || String(x).includes('"') ? `"${String(x).replace(/"/g, '""')}"` : x;
+  const rows = d.points.map(q => [q.time, q.lat, q.lon, q.ele, q.spd, q.crs, q.sats, q.hdop, q.flag, q.ok ? 1 : 0, q.eb ? 1 : 0,
+                                  q.del ? 1 : 0, q.lab, q.nm, q.olat, q.olon].map(v).join(','));
+  download([cols.join(','), ...rows].join('\n') + '\n', d.name.replace(/\.(gpx|csv|txt)$/i, '') + '_edited.csv', 'text/csv');
+}
+
+// GeoJSON export (ArcGIS Pro: JSON To Features; QGIS and Google Earth Pro also read it). Uses the kept points.
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const features = datasets.flatMap(d => {
+    const props = { file: d.name, device: d.device, location: d.location || null };
+    const p = d.points.filter(kept);
+    if (d.kind === 'track') {
+      const s = stats(d);
+      return [{ type: 'Feature', properties: { ...props, start_utc: s.start?.toISOString() || null, distance_m: Math.round(s.dist),
+        duration_s: s.dur, moving_s: Math.round(s.moving), max_kmh: s.max == null ? null : +s.max.toFixed(1),
+        avg_moving_kmh: s.moving ? +(s.dist / s.moving * 3.6).toFixed(1) : null, gain_m: Math.round(s.gain), points: s.kept },
+        geometry: (segs => segs.length === 1 ? { type: 'LineString', coordinates: segs[0] } : { type: 'MultiLineString', coordinates: segs })(
+          pieces(d).segs.filter(s => s.length > 1).map(s => s.map(q => q.ele != null ? [q.lon, q.lat, q.ele] : [q.lon, q.lat]))) }];
+    }
+    return p.map(q => ({ type: 'Feature', properties: { ...props, name: q.nm, time_utc: q.time, ele_m: q.ele },
+      geometry: { type: 'Point', coordinates: [q.lon, q.lat] } }));
+  });
+  download(JSON.stringify({ type: 'FeatureCollection', features }), 'gps_tracks.geojson', 'application/geo+json');
+});
 
 // KML export (Google Earth; ArcGIS Pro: KML To Layer). KML colours are aabbggrr.
 document.getElementById('kmlBtn').addEventListener('click', () => {
@@ -319,15 +840,17 @@ document.getElementById('kmlBtn').addEventListener('click', () => {
   const coord = p => p.ele != null ? `${p.lon},${p.lat},${p.ele}` : `${p.lon},${p.lat}`;
   const folders = datasets.map(d => {
     const style = `#dev${devices.indexOf(d.device)}`, where = x(d.device) + (d.location ? ' · ' + x(d.location) : '');
+    const p = d.points.filter(kept);
     if (d.kind === 'track') {
       const s = stats(d);
-      const desc = `${where}${s.start ? '<br>' + x(s.start.toISOString()) : ''}<br>${x(fmtDist(s.dist))} · ${fmtDur(s.dur)} · +${Math.round(s.gain)} m`;
+      const desc = `${where}${s.start ? '<br>' + x(s.start.toISOString()) : ''}<br>${x(fmtDist(s.dist))} · ${fmtDur(s.dur)} · ` +
+        `moving ${fmtDur(s.moving)} · max ${x(fmtSpd(s.max))} · +${Math.round(s.gain)} m`;
       return `<Placemark><name>${x(d.name)}</name><description><![CDATA[${desc}]]></description><styleUrl>${style}</styleUrl>` +
-        `<LineString><tessellate>1</tessellate><coordinates>${d.points.map(coord).join(' ')}</coordinates></LineString></Placemark>`;
+        `<MultiGeometry>${pieces(d).segs.filter(sg => sg.length > 1).map(sg => `<LineString><tessellate>1</tessellate><coordinates>${sg.map(coord).join(' ')}</coordinates></LineString>`).join('')}</MultiGeometry></Placemark>`;
     }
-    return `<Folder><name>${x(d.name)}</name>` + d.points.map(p => `<Placemark><name>${x(p.name || 'Waypoint')}</name>` +
-      `<description><![CDATA[${where}${p.time ? '<br>' + x(p.time) : ''}]]></description><styleUrl>${style}</styleUrl>` +
-      `<Point><coordinates>${coord(p)}</coordinates></Point></Placemark>`).join('') + '</Folder>';
+    return `<Folder><name>${x(d.name)}</name>` + p.map(q => `<Placemark><name>${x(q.nm || 'Waypoint')}</name>` +
+      `<description><![CDATA[${where}${q.time ? '<br>' + x(q.time) : ''}]]></description><styleUrl>${style}</styleUrl>` +
+      `<Point><coordinates>${coord(q)}</coordinates></Point></Placemark>`).join('') + '</Folder>';
   }).join('\n');
   download(`<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>GPS tracks</name>
@@ -365,24 +888,44 @@ document.getElementById('addBtn').addEventListener('click', async e => {
       const parts = /\.gpx$/i.test(f.name) || text.trimStart().startsWith('<') ? parseGPX(text) : parseCSV(text);
       for (const part of parts) {
         part.points = part.points.filter(p => p.lat != null && p.lon != null && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180
-                                              && !(p.lat === 0 && p.lon === 0));
+                                              && !(p.lat === 0 && p.lon === 0)).map(normPoint);
         if (!part.points.length) continue;
+        if (part.kind === 'track' && !part.hasFlags) autoFlag(part.points);
+        if (part.kind === 'track') eleCheck(part.points);
         const d = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
                     name: f.name + (parts.length > 1 && part.kind === 'waypoints' ? ' (waypoints)' : ''),
-                    device, location, kind: part.kind, points: part.points, visible: true };
+                    device, location, kind: part.kind, points: part.points, visible: true,
+                    rules: RULES_VERSION, fromEditedCSV: !!part.hasFlags };
         datasets.push(d); draw(d); added.push(d);
       }
       if (!parts.some(p => p.points.length)) errors.push(`${f.name}: no valid points`);
     } catch (err) { errors.push(`${f.name}: ${err.message}`); }
   }
   save(); renderList();
-  if (added.length) map.fitBounds(L.featureGroup(added.map(d => layers[d.id])).getBounds(), { padding: [30, 30], maxZoom: 17 });
+  const withPts = added.filter(d => layers[d.id].getLayers().length);
+  if (withPts.length) map.fitBounds(L.featureGroup(withPts.map(d => layers[d.id])).getBounds(), { padding: [30, 30], maxZoom: 17 });
   if (errors.length) msg.textContent = errors.join(' · ');
   else dlg.close();
 });
 
 // ---------- restore this tab's tracks ----------
-datasets = load();
+{
+  const s = load();
+  hideFlagged = s.hideFlagged !== false;
+  document.getElementById('hideFlagged').checked = hideFlagged;
+  datasets = (s.datasets || []).map(d => {
+    const pts = d.points.map(normPoint);
+    // tracks flagged by an older version of the rules are re-flagged; manual flags and unflags are kept
+    if (d.kind === 'track' && !d.fromEditedCSV && d.rules !== RULES_VERSION) {
+      const manual = pts.map(p => p.flag.split(';').includes('manual')), ok = pts.map(p => p.ok);
+      autoFlag(pts);
+      pts.forEach((p, i) => { if (manual[i]) addManualFlag(p); else p.ok = ok[i] && !!p.flag; });
+      d.rules = RULES_VERSION;
+    }
+    if (d.kind === 'track') eleCheck(pts);
+    return { ...d, points: pts };
+  });
+}
 datasets.forEach(draw);
 renderList();
 fitAll();
