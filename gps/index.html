@@ -108,7 +108,7 @@
       <div class="inline">
         <select id="labelSel">
           <option value="">No activity label</option>
-          <option>driving</option><option>biking</option><option>running</option><option>walking</option><option>stopped</option>
+          <option>driving</option><option>biking</option><option>running</option><option>walking</option><option>stopped</option><option>dog fetch</option><option>dog walk</option>
           <option value="__custom">Other…</option>
         </select>
         <button id="labelBtn" disabled>Label selection</button>
@@ -176,7 +176,8 @@ const canvasR = L.canvas({ padding: 0.3, tolerance: 4, pane: 'pointsPane' });
 
 // ---------- state (kept for this tab only: survives sleep and tab reloads, cleared when the tab closes) ----------
 const PALETTE = ['#2a78d6', '#d1495b', '#2e9e6a', '#c77700', '#7b4fc9', '#0f8b8d', '#b8558e', '#5d6b2f'];
-const ACT_COLOR = { driving: '#7b4fc9', biking: '#0f8b8d', running: '#c77700', walking: '#2e9e6a', stopped: '#6a6f76' };
+const ACT_COLOR = { driving: '#7b4fc9', biking: '#0f8b8d', running: '#c77700', walking: '#2e9e6a', stopped: '#6a6f76',
+                    'dog fetch': '#1f78b4', 'dog walk': '#8a5a2b' };
 const FLAG_COLOR = '#d1495b';
 const STORE = 'gpsTracks.v1';
 let datasets = [];          // {id, name, device, location, kind, points:[...], visible}
@@ -763,7 +764,7 @@ function showEditPopup() {
   const flagText = flagStart != null ? 'Resume path here' : single ? 'Flag from here' : 'Flag selection';
   const flagOff = flagStart != null && (!single || sel[0] === flagStart);
   const curLab = single ? q.lab : '';
-  const labs = ['driving', 'biking', 'running', 'walking', 'stopped'];
+  const labs = ['driving', 'biking', 'running', 'walking', 'stopped', 'dog fetch', 'dog walk'];
   const el = L.DomUtil.create('div', 'ptpop');
   el.innerHTML = `<div class="pp-info">${ed('selInfo').innerHTML}</div>
     <div class="pp-row"><button data-act="prev" title="Previous point (left arrow; Shift extends)">&#9664; Prev</button>
