@@ -164,11 +164,11 @@
 
 <script>
 // ---------- map ----------
-const map = L.map('map', { zoomControl: true }).setView([40.5734, -105.0865], 13);
+const map = L.map('map', { zoomControl: true, maxZoom: 22 }).setView([40.5734, -105.0865], 13);
 const usgs = 'https://basemap.nationalmap.gov/arcgis/rest/services/{s}/MapServer/tile/{z}/{y}/{x}';
 const tnm = '<a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">USGS The National Map</a>';
-const topo = L.tileLayer(usgs, { s: 'USGSTopo', maxNativeZoom: 16, maxZoom: 20, attribution: tnm }).addTo(map);
-const imagery = L.tileLayer(usgs, { s: 'USGSImageryTopo', maxNativeZoom: 16, maxZoom: 20, attribution: tnm });
+const topo = L.tileLayer(usgs, { s: 'USGSTopo', maxNativeZoom: 16, maxZoom: 22, attribution: tnm }).addTo(map);
+const imagery = L.tileLayer(usgs, { s: 'USGSImageryTopo', maxNativeZoom: 16, maxZoom: 22, attribution: tnm });
 L.control.layers({ 'USGS Topo': topo, 'USGS Imagery': imagery }, null, { position: 'topright' }).addTo(map);
 L.control.scale({ imperial: true, metric: true }).addTo(map);
 map.createPane('pointsPane').style.zIndex = 450;          // flagged dots and editable points sit above the track lines
@@ -608,7 +608,7 @@ function drawEdit() {
     ed('editHint').textContent = `Zoom in to edit: ${idx.length.toLocaleString()} points in view (up to ${EDIT_MAX_VISIBLE.toLocaleString()} are shown as editable).`;
     return;
   }
-  ed('editHint').textContent = 'Click a point to select it, Shift+click a second point to select the stretch between, drag a selected point to move it. Delete key removes the selection; Ctrl+Z undoes.';
+  ed('editHint').textContent = 'Click a point to select it, Shift+click a second point to select the stretch between, drag a selected point to move it. Delete key removes the selection; Ctrl+Z undoes. Prev/Next (or the left/right arrow keys) step along the track; hold Shift to extend.';
   editLayer = L.layerGroup(idx.map(i => {
     const q = d.points[i];
     const m = L.circleMarker([q.lat, q.lon], pointStyle(q, i, d));
@@ -623,6 +623,17 @@ function pick(i, shift) {
   if (shift && anchorIdx != null) { const a = Math.min(anchorIdx, i), b = Math.max(anchorIdx, i); sel = []; for (let k = a; k <= b; k++) sel.push(k); }
   else { sel = [i]; anchorIdx = i; }
   drawEdit(); updateSelInfo();
+}
+// Previous/next point along the track; with Shift, grow or shrink the selection from its anchor
+function step(dir, extend) {
+  const d = curDS(); if (!d || !sel.length) return;
+  let t;
+  if (extend) { const moving = sel[0] === anchorIdx ? sel[sel.length - 1] : sel[0]; t = moving + dir; }
+  else t = (dir > 0 ? sel[sel.length - 1] : sel[0]) + dir;
+  if (t < 0 || t >= d.points.length) return;
+  const q = d.points[t];
+  if (!map.getBounds().pad(-0.1).contains([q.lat, q.lon])) map.panTo([q.lat, q.lon]);
+  pick(t, extend);
 }
 let skipClick = false;       // the click that ends a drag should not clear the selection
 map.on('click', () => {
@@ -755,6 +766,8 @@ function showEditPopup() {
   const labs = ['driving', 'biking', 'running', 'walking', 'stopped'];
   const el = L.DomUtil.create('div', 'ptpop');
   el.innerHTML = `<div class="pp-info">${ed('selInfo').innerHTML}</div>
+    <div class="pp-row"><button data-act="prev" title="Previous point (left arrow; Shift extends)">&#9664; Prev</button>
+      <button data-act="next" title="Next point (right arrow; Shift extends)">Next &#9654;</button></div>
     <div class="pp-row"><button data-act="flag"${flagOff ? ' disabled' : ''}>${flagText}</button>
       ${flagStart != null ? '<button data-act="flagCancel">Cancel</button>' : ''}
       ${anyFlag ? '<button data-act="unflag">Unflag</button>' : ''}</div>
@@ -768,6 +781,7 @@ function showEditPopup() {
   el.addEventListener('click', e => {
     const b = e.target.closest('button[data-act]'); if (!b) return;
     const a = b.dataset.act;
+    if (a === 'prev' || a === 'next') { step(a === 'next' ? 1 : -1, e.shiftKey); return; }
     if (a === 'flag') actFlag(); else if (a === 'flagCancel') actFlagCancel(); else if (a === 'unflag') actUnflag();
     else if (a === 'del') actDelete(); else if (a === 'restore') actRestore(); else if (a === 'resetMove') actResetMove();
     else if (a === 'undo') undo(); else if (a === 'label') actLabel(el.querySelector('[data-r=lab]').value);
@@ -787,6 +801,13 @@ function undo() {
   ed('undoBtn').disabled = !undoStack.length;
   refresh(d); updateSelInfo();
 }
+// arrow keys step through points; capture phase so Leaflet's keyboard panning does not also move the map
+document.addEventListener('keydown', e => {
+  if (!editing || !sel.length || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+  e.preventDefault(); e.stopPropagation();
+  step(e.key === 'ArrowRight' ? 1 : -1, e.shiftKey);
+}, true);
 document.addEventListener('keydown', e => {
   if (!editing || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); applySel(q => { q.del = true; }); }
