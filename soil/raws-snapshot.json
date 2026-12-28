@@ -1,10 +1,10 @@
 {
-  "generated": "2026-12-27T12:30:50Z",
+  "generated": "2026-12-28T15:22:35Z",
   "stations": {
     "BLACK MOUNTAIN": {
       "vwc2": 0.07,
       "vwc8": 0.13,
-      "vwc20": 0.05,
+      "vwc20": 0.04,
       "precip_recent_in": 0.01
     },
     "BOSQUE": {
@@ -13,8 +13,14 @@
       "vwc20": 0.32,
       "precip_recent_in": 0.01
     },
+    "BUCKLES": {
+      "vwc2": 0.16,
+      "vwc8": 0.3,
+      "vwc20": 0.36,
+      "precip_recent_in": 0.17
+    },
     "CHEESEMAN": {
-      "vwc2": 0.03,
+      "vwc2": 0.02,
       "vwc8": 0.03,
       "vwc20": 0.03,
       "precip_recent_in": 0.06
@@ -26,16 +32,22 @@
       "precip_recent_in": 0.0
     },
     "ESTES PARK": {
-      "vwc2": 0.03,
+      "vwc2": 0.02,
       "vwc8": 0.05,
       "vwc20": 0.03,
+      "precip_recent_in": 0.0
+    },
+    "FT CARSON": {
+      "vwc2": 0.15,
+      "vwc8": 0.21,
+      "vwc20": 0.16,
       "precip_recent_in": 0.0
     },
     "GRAND MESA": {
       "vwc2": 0.25,
       "vwc8": 0.28,
       "vwc20": 0.12,
-      "precip_recent_in": 0.26
+      "precip_recent_in": 0.27
     },
     "HARBISON": {
       "vwc2": 0.06,
@@ -49,8 +61,14 @@
       "vwc20": 0.06,
       "precip_recent_in": 0.04
     },
+    "PINION CANYON": {
+      "vwc2": null,
+      "vwc8": null,
+      "vwc20": null,
+      "precip_recent_in": 0.01
+    },
     "RED CREEK": {
-      "vwc2": 0.17,
+      "vwc2": 0.15,
       "vwc8": 0.08,
       "vwc20": 0.08,
       "precip_recent_in": 0.1
@@ -58,20 +76,32 @@
     "RED DEER": {
       "vwc2": 0.05,
       "vwc8": 0.07,
-      "vwc20": 0.1,
+      "vwc20": 0.08,
       "precip_recent_in": 0.11
+    },
+    "REDSTONE": {
+      "vwc2": 0.1,
+      "vwc8": 0.16,
+      "vwc20": 0.06,
+      "precip_recent_in": 0.0
     },
     "SANBORN PARK": {
       "vwc2": 0.12,
-      "vwc8": 0.12,
+      "vwc8": 0.11,
       "vwc20": 0.32,
-      "precip_recent_in": 0.18
+      "precip_recent_in": 0.19
     },
     "SILVER JACK": {
       "vwc2": 0.37,
       "vwc8": 0.33,
       "vwc20": 0.32,
       "precip_recent_in": 0.39
+    },
+    "UTE CANYON": {
+      "vwc2": 0.12,
+      "vwc8": 0.1,
+      "vwc20": 0.12,
+      "precip_recent_in": 0.0
     },
     "WILLIS CREEK": {
       "vwc2": 0.23,
